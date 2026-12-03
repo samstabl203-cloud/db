@@ -10,12 +10,22 @@ More Templates: [EdgeOne Pages](https://edgeone.ai/pages/templates)
 
 ## Getting Started
 
-Please configure the environment variables: copy the `.env.example` file, rename it to `.env`, and then fill in your Supabase details.
+### Environment variables
+
+`SUPABASE_URL` and `SUPABASE_KEY` must be added to the **EdgeOne Pages project settings → Environment Variables** for both the **Production** and **Preview** environments. Changes to environment variables require a **redeploy** before they take effect.
+
+For local development, copy the `.env.example` file, rename it to `.env`, and then fill in your Supabase details.
 
 ```
 SUPABASE_URL=https://your-supabase-url
 SUPABASE_KEY=your-supabase-key
 ```
+
+If `SUPABASE_URL` or `SUPABASE_KEY` is missing, the page shows a configuration error instead of an empty table, so you can tell a missing configuration apart from an empty database.
+
+### Database setup
+
+Create a `users` table in your Supabase project with columns such as `"First Name"`, `"Last Name"`, `Email`, `City`, `Country`, and `Occupation`. The `/users` function selects all rows from this table.
 
 Run the development server:
 

@@ -16,9 +16,13 @@ function jsonResponse(body, status = 200) {
 /** @param {import('@edgeone/types').CloudFunctionContext} context */
 export async function onRequest({ request, params, env }) {
   if (!env?.SUPABASE_URL || !env?.SUPABASE_KEY) {
+    console.error(
+      'Missing SUPABASE_URL or SUPABASE_KEY environment variables'
+    );
     return jsonResponse(
       {
         error: 'Missing SUPABASE_URL or SUPABASE_KEY environment variables',
+        code: 'MISSING_ENV',
         users: [],
       },
       500
@@ -31,20 +35,28 @@ export async function onRequest({ request, params, env }) {
     const { data, error } = await supabase.from('users').select('*');
 
     if (error) {
+      // Log the full Supabase detail server-side; return a sanitized message.
+      console.error('Supabase query failed:', error);
+
       return jsonResponse(
-        { error: error.message ?? 'Supabase query failed', users: [] },
+        {
+          error: 'Failed to query users.',
+          code: 'QUERY_FAILED',
+          users: [],
+        },
         502
       );
     }
 
     return jsonResponse({ users: data ?? [] }, 200);
   } catch (err) {
+    // Log the full exception server-side; never expose internals to clients.
+    console.error('Unexpected error while fetching users:', err);
+
     return jsonResponse(
       {
-        error:
-          err instanceof Error
-            ? err.message
-            : 'Unexpected error while fetching users',
+        error: 'Unexpected error while fetching users.',
+        code: 'UNEXPECTED',
         users: [],
       },
       502

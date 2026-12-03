@@ -1,51 +1,95 @@
 'use client';
 
-import { getUsers } from '@/lib/utils';
-import React, { useState, useEffect } from 'react';
+import { getUsers, type UserRow } from '@/lib/utils';
+import React, { useCallback, useState, useEffect } from 'react';
 
-interface UserRow {
-  id?: string | number;
-  'First Name'?: string;
-  'Last Name'?: string;
-  Email?: string;
-  City?: string;
-  Country?: string;
-  Occupation?: string;
-  [key: string]: any;
+const CONFIG_ERROR_MESSAGE =
+  'Server configuration is missing: SUPABASE_URL and/or SUPABASE_KEY are not set for this project. Add them in your EdgeOne Pages project environment variables and redeploy.';
+
+const FALLBACK_ERROR_MESSAGE = 'Could not load users. Please try again.';
+
+const MAX_ERROR_LENGTH = 300;
+
+/**
+ * Normalizes a backend/config error into a short, client-safe message and
+ * reports whether it is a "missing environment variables" configuration error.
+ */
+function resolveErrorInfo(err: unknown): { message: string; isConfig: boolean } {
+  const raw =
+    err instanceof Error
+      ? err.message
+      : typeof err === 'string'
+        ? err
+        : '';
+  const trimmed = raw.trim();
+
+  const code =
+    err && typeof err === 'object' && 'code' in err
+      ? (err as { code?: unknown }).code
+      : undefined;
+
+  const isConfig =
+    code === 'MISSING_ENV' ||
+    /SUPABASE_URL|SUPABASE_KEY/i.test(trimmed) ||
+    /missing\s+environment|environment\s+configuration/i.test(trimmed);
+
+  if (isConfig) {
+    return { message: CONFIG_ERROR_MESSAGE, isConfig: true };
+  }
+
+  if (!trimmed) {
+    return { message: FALLBACK_ERROR_MESSAGE, isConfig: false };
+  }
+
+  return {
+    message:
+      trimmed.length > MAX_ERROR_LENGTH
+        ? `${trimmed.slice(0, MAX_ERROR_LENGTH)}…`
+        : trimmed,
+    isConfig: false,
+  };
 }
-
-const ERROR_MESSAGE =
-  'Environment configuration is missing. Please set up the necessary environment variables in your EdgeOne Pages project settings.';
 
 export default function Users() {
   const [users, setUsers] = useState<UserRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [retrying, setRetrying] = useState(false);
   const [error, setError] = useState('');
+  const [isConfigError, setIsConfigError] = useState(false);
+
+  const fetchUsers = useCallback(async ({ silent = false }: { silent?: boolean } = {}) => {
+    if (silent) {
+      setRetrying(true);
+    } else {
+      setLoading(true);
+    }
+    setError('');
+    setIsConfigError(false);
+
+    try {
+      const payload = await getUsers();
+
+      if (payload && Array.isArray(payload.users)) {
+        setUsers(payload.users);
+      } else {
+        setUsers([]);
+        setError(FALLBACK_ERROR_MESSAGE);
+      }
+    } catch (err) {
+      console.error('Error fetching users:', err);
+      const info = resolveErrorInfo(err);
+      setUsers([]);
+      setError(info.message);
+      setIsConfigError(info.isConfig);
+    } finally {
+      setLoading(false);
+      setRetrying(false);
+    }
+  }, []);
 
   useEffect(() => {
-    async function fetchUsers() {
-      try {
-        setLoading(true);
-        setError('');
-        const payload = await getUsers();
-
-        if (Array.isArray(payload?.users)) {
-          setUsers(payload.users as UserRow[]);
-        } else {
-          setUsers([]);
-          setError(ERROR_MESSAGE);
-        }
-      } catch (error) {
-        console.error('Error fetching users:', error);
-        setUsers([]);
-        setError(ERROR_MESSAGE);
-      } finally {
-        setLoading(false);
-      }
-    }
-
     fetchUsers();
-  }, []);
+  }, [fetchUsers]);
 
   if (loading) {
     return (
@@ -54,6 +98,8 @@ export default function Users() {
       </div>
     );
   }
+
+  const showEmptyState = !error && users.length === 0;
 
   return (
     <div className="flex items-center justify-center min-h-screen text-gray-300 bg-black">
@@ -81,8 +127,19 @@ export default function Users() {
             {error ? (
               <tbody>
                 <tr>
-                  <td colSpan={4} className="p-3 text-center text-red-500">
+                  <td
+                    colSpan={4}
+                    className={`p-3 text-center ${isConfigError ? 'text-amber-400' : 'text-red-500'}`}
+                  >
                     {error}
+                  </td>
+                </tr>
+              </tbody>
+            ) : showEmptyState ? (
+              <tbody>
+                <tr>
+                  <td colSpan={4} className="p-3 text-center text-gray-400">
+                    No users found.
                   </td>
                 </tr>
               </tbody>
@@ -100,6 +157,18 @@ export default function Users() {
             )}
           </table>
         </div>
+        {(error || showEmptyState) && (
+          <div className="mt-6 text-center">
+            <button
+              type="button"
+              onClick={() => fetchUsers({ silent: true })}
+              disabled={retrying}
+              className="px-4 py-2 text-sm font-medium text-gray-100 transition-colors bg-blue-600 rounded-md hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {retrying ? 'Retrying…' : 'Retry'}
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
