@@ -8,12 +8,22 @@
 
 ## 快速开始
 
-请配置环境变量：复制 `.env.example` 文件并重命名为 `.env`，然后填入您的 Supabase 相关信息。
+### 环境变量
+
+`SUPABASE_URL` 和 `SUPABASE_KEY` 需要添加到 **EdgeOne Pages 项目设置 → 环境变量** 中，并且 **Production** 和 **Preview** 两个环境都要配置。修改环境变量后需要 **重新部署** 才会生效。
+
+本地开发时，请复制 `.env.example` 文件并重命名为 `.env`，然后填入您的 Supabase 相关信息。
 
 ```
 SUPABASE_URL=https://your-supabase-url
 SUPABASE_KEY=your-supabase-key
 ```
+
+如果缺少 `SUPABASE_URL` 或 `SUPABASE_KEY`，页面会显示配置错误提示，而不是显示空表格，以便区分「未配置」和「数据库中没有数据」。
+
+### 数据库设置
+
+请在 Supabase 项目中创建 `users` 表，包含 `"First Name"`、`"Last Name"`、`Email`、`City`、`Country`、`Occupation` 等字段。`/users` 函数会查询该表的全部数据。
 
 运行开发服务器：
 
