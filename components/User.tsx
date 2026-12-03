@@ -3,8 +3,22 @@
 import { getUsers } from '@/lib/utils';
 import React, { useState, useEffect } from 'react';
 
+interface UserRow {
+  id?: string | number;
+  'First Name'?: string;
+  'Last Name'?: string;
+  Email?: string;
+  City?: string;
+  Country?: string;
+  Occupation?: string;
+  [key: string]: any;
+}
+
+const ERROR_MESSAGE =
+  'Environment configuration is missing. Please set up the necessary environment variables in your EdgeOne Pages project settings.';
+
 export default function Users() {
-  const [users, setUsers] = useState([]);
+  const [users, setUsers] = useState<UserRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -12,13 +26,19 @@ export default function Users() {
     async function fetchUsers() {
       try {
         setLoading(true);
-        const fetchedUsers = await getUsers();
-        setUsers(fetchedUsers.users);
+        setError('');
+        const payload = await getUsers();
+
+        if (Array.isArray(payload?.users)) {
+          setUsers(payload.users as UserRow[]);
+        } else {
+          setUsers([]);
+          setError(ERROR_MESSAGE);
+        }
       } catch (error) {
         console.error('Error fetching users:', error);
-        setError(
-          'Environment configuration is missing. Please set up the necessary environment variables in your EdgeOne Pages project settings.'
-        );
+        setUsers([]);
+        setError(ERROR_MESSAGE);
       } finally {
         setLoading(false);
       }
@@ -68,12 +88,12 @@ export default function Users() {
               </tbody>
             ) : (
               <tbody>
-                {users.map((user: any) => (
-                  <tr key={user.id} className="border-b border-gray-700">
-                    <td className="p-3">{`${user['First Name']} ${user['Last Name']}`}</td>
-                    <td className="p-3">{user.Email}</td>
-                    <td className="p-3">{`${user.City}, ${user.Country}`}</td>
-                    <td className="p-3">{user.Occupation}</td>
+                {users.map((user, index) => (
+                  <tr key={user.id ?? index} className="border-b border-gray-700">
+                    <td className="p-3">{`${user['First Name'] ?? ''} ${user['Last Name'] ?? ''}`}</td>
+                    <td className="p-3">{user.Email ?? ''}</td>
+                    <td className="p-3">{`${user.City ?? ''}, ${user.Country ?? ''}`}</td>
+                    <td className="p-3">{user.Occupation ?? ''}</td>
                   </tr>
                 ))}
               </tbody>
