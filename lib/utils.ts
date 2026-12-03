@@ -5,9 +5,15 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-export function getUsers() {
+export async function getUsers(): Promise<{ users?: unknown }> {
   const host =
     process.env.NODE_ENV === 'development' ? 'http://localhost:8088' : '';
 
-  return fetch(`${host}/users`).then((res) => res.json());
+  const res = await fetch(`${host}/users`);
+
+  if (!res.ok) {
+    throw new Error(`Failed to fetch users: HTTP ${res.status}`);
+  }
+
+  return res.json();
 }
